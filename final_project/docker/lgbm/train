@@ -23,9 +23,9 @@ param_path = os.path.join(prefix, 'input/config/hyperparameters.json')
 # This algorithm has a single channel of input data called 'training'. Since we run in
 # File mode, the input files are copied to the directory specified here.
 
-channel_name='training'
+channel_name = 'training'
 training_path = os.path.join(input_path, channel_name)
-channel_name_valid='validating'
+channel_name_valid = 'validating'
 testing_path = os.path.join(input_path, channel_name_valid)
 
 
@@ -38,40 +38,55 @@ def train():
             trainingParams = json.load(tc)
 
         print(trainingParams)
-        input_files = [ os.path.join(training_path, file) for file in os.listdir(training_path) ]
-        valid_files = [ os.path.join(testing_path, file) for file in os.listdir(testing_path) ]
+        input_files = [
+            os.path.join(training_path, file) for file in os.listdir(training_path)
+        ]
+        valid_files = [
+            os.path.join(testing_path, file) for file in os.listdir(testing_path)
+        ]
         if (len(input_files) == 0) | (len(valid_files) == 0):
-            raise ValueError(('There are no files in {}.\n' +
-                              'This usually indicates that the channel ({}) was incorrectly specified,\n' +
-                              'the data specification in S3 was incorrectly specified or the role specified\n' +
-                              'does not have permission to access the data.').format(training_path, channel_name))
+            raise ValueError(
+                (
+                    'There are no files in {}.\n'
+                    + 'This usually indicates that the channel ({}) was incorrectly specified,\n'
+                    + 'the data specification in S3 was incorrectly specified or the role specified\n'
+                    + 'does not have permission to access the data.'
+                ).format(training_path, channel_name)
+            )
         elif (len(input_files) == 1) & (len(valid_files) == 1):
             df_train = pd.read_csv(input_files[0])
             df_valid = pd.read_csv(valid_files[0])
-        X = df_train.iloc[:,1:]
-        Xval = df_valid.iloc[:,1:]
-        y = df_train.iloc[:,0]
-        yval = df_valid.iloc[:,0]
+        X = df_train.iloc[:, 1:]
+        Xval = df_valid.iloc[:, 1:]
+        y = df_train.iloc[:, 0]
+        yval = df_valid.iloc[:, 0]
         print(len(X), len(y))
         print(len(Xval), len(yval))
         print("csv parsed")
 
-        cat_features = [2,3,4]
-        lgb_train = lgb.Dataset(X.values, y.values,categorical_feature=cat_features)
-        lgb_eval = lgb.Dataset(Xval.values, yval.values,categorical_feature=cat_features, reference=lgb_train)
-        gbm = lgb.train(trainingParams,
-                        lgb_train,
-                        num_boost_round=10000,
-                        categorical_feature=cat_features,
-                        valid_sets=[lgb_train, lgb_eval],
-                        callbacks=[lgb.early_stopping(stopping_rounds=50)])
-        
+        cat_features = [2, 3, 4]
+        lgb_train = lgb.Dataset(X.values, y.values, categorical_feature=cat_features)
+        lgb_eval = lgb.Dataset(
+            Xval.values,
+            yval.values,
+            categorical_feature=cat_features,
+            reference=lgb_train,
+        )
+        gbm = lgb.train(
+            trainingParams,
+            lgb_train,
+            num_boost_round=10000,
+            categorical_feature=cat_features,
+            valid_sets=[lgb_train, lgb_eval],
+            callbacks=[lgb.early_stopping(stopping_rounds=50)],
+        )
+
         ypred = gbm.predict(Xval, num_iteration=gbm.best_iteration)
         print('rootmse:', mean_squared_error(yval, ypred, squared=False))
         filename = os.path.join(model_path, 'lgb_model.pkl')
         pickle.dump(gbm, open(filename, 'wb'))
         print('Training complete.')
-        
+
     except Exception as e:
         # Write out an error file. This will be returned as the failureReason in the
         # DescribeTrainingJob result.
@@ -82,6 +97,7 @@ def train():
         print('Exception during training: ' + str(e) + '\n' + trc, file=sys.stderr)
         # A non-zero exit code causes the training job to be marked as Failed.
         sys.exit(255)
+
 
 if __name__ == '__main__':
     train()

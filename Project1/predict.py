@@ -15,6 +15,7 @@ from model import LSTMClassifier
 
 from utils import review_to_words, convert_and_pad
 
+
 def model_fn(model_dir):
     """Load the PyTorch model from the `model_dir` directory."""
     print("Loading model.")
@@ -29,9 +30,9 @@ def model_fn(model_dir):
 
     # Determine the device and construct the model.
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = LSTMClassifier(model_info['embedding_dim'],
-                           model_info['hidden_dim'],
-                           model_info['vocab_size'])
+    model = LSTMClassifier(
+        model_info['embedding_dim'], model_info['hidden_dim'], model_info['vocab_size']
+    )
 
     # Load the store model parameters.
     model_path = os.path.join(model_dir, 'model.pth')
@@ -48,33 +49,37 @@ def model_fn(model_dir):
     print("Done loading model.")
     return model
 
+
 def input_fn(serialized_input_data, content_type):
     print('Deserializing the input data.')
     if content_type == 'text/plain':
         data = serialized_input_data.decode('utf-8')
         return data
-    raise Exception('Requested unsupported ContentType in content_type: ' + content_type)
+    raise Exception(
+        'Requested unsupported ContentType in content_type: ' + content_type
+    )
+
 
 def output_fn(prediction_output, accept):
     print('Serializing the generated output.')
     return str(prediction_output)
 
+
 def predict_fn(input_data, model):
     print('Inferring sentiment of input data.')
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    
+
     if model.word_dict is None:
         raise Exception('Model has not been loaded properly, no word_dict.')
 
-    data_X, data_len = convert_and_pad(model.word_dict,
-                                       review_to_words(input_data))
+    data_X, data_len = convert_and_pad(model.word_dict, review_to_words(input_data))
 
     # Using data_X and data_len we construct an appropriate input tensor. Remember
     # that our model expects input data of the form 'len, review[500]'.
     data_pack = np.hstack((data_len, data_X))
     data_pack = data_pack.reshape(1, -1)
-    
+
     data = torch.from_numpy(data_pack)
     data = data.to(device)
 

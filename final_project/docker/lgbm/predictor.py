@@ -23,16 +23,17 @@ model_path = os.path.join(prefix, 'model')
 # A singleton for holding the model. This simply loads the model and holds it.
 # It has a predict function that does a prediction based on the model and the input data.
 
+
 class ScoringService(object):
-    model = None                # Where we keep the model when it's loaded
+    model = None  # Where we keep the model when it's loaded
 
     @classmethod
     def get_model(cls):
         """Get the model object for this instance, loading it if it's not already loaded."""
         if cls.model == None:
             file_name = 'lgb_model.pkl'
-            file_path = os.path.join(model_path,file_name)
-            cls.model = pickle.load( open( file_path, "rb" ) )
+            file_path = os.path.join(model_path, file_name)
+            cls.model = pickle.load(open(file_path, "rb"))
         return cls.model
 
     @classmethod
@@ -44,17 +45,21 @@ class ScoringService(object):
         clf = cls.get_model()
         return clf.predict(input)
 
+
 # The flask app for serving predictions
 app = flask.Flask(__name__)
+
 
 @app.route('/ping', methods=['GET'])
 def ping():
     """Determine if the container is working and healthy. In this sample container, we declare
     it healthy if we can load the model successfully."""
-    health = ScoringService.get_model() is not None  # You can insert a health check here
+    # You can insert a health check here
+    health = ScoringService.get_model() is not None
 
     status = 200 if health else 404
     return flask.Response(response='\n', status=status, mimetype='application/json')
+
 
 @app.route('/invocations', methods=['POST'])
 def transformation():
@@ -69,9 +74,13 @@ def transformation():
         data = flask.request.data.decode('utf-8')
         s = StringIO(data)
         data = pd.read_csv(s)
-        print (data.columns)
+        print(data.columns)
     else:
-        return flask.Response(response='This predictor only supports CSV data', status=415, mimetype='text/plain')
+        return flask.Response(
+            response='This predictor only supports CSV data',
+            status=415,
+            mimetype='text/plain',
+        )
 
     print('Invoked with {} records'.format(data.shape[0]))
 
@@ -83,7 +92,9 @@ def transformation():
 
     # Convert from numpy back to CSV
     out = StringIO()
-    pd.DataFrame({'results':predictions.tolist()}).to_csv(out, header=False, index=False)
+    pd.DataFrame({'results': predictions.tolist()}).to_csv(
+        out, header=False, index=False
+    )
     result = out.getvalue()
 
     return flask.Response(response=result, status=200, mimetype='text/csv')
